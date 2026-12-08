@@ -34,7 +34,21 @@ final class PasteboardMediaHandler {
     }
 
     private func writeMedia(_ item: ClipboardItem, to pasteboard: NSPasteboard) -> Bool {
-        guard let url = item.cachedURL ?? item.fileURL else { return false }
+        guard let cachedURL = item.cachedURL ?? item.fileURL else { return false }
+
+        let fileManager = FileManager.default
+        let originalName = item.originalFileName ?? cachedURL.lastPathComponent
+
+        // Copy to a temp file with the original name so the receiving app
+        // (Finder, Messages, Pages) sees a real file with the correct name.
+        let tempURL = fileManager.temporaryDirectory
+            .appendingPathComponent(originalName)
+        if fileManager.fileExists(atPath: tempURL.path) {
+            try? fileManager.removeItem(at: tempURL)
+        }
+        guard (try? fileManager.copyItem(at: cachedURL, to: tempURL)) != nil else {
+            return false
+        }
 
         var types: [NSPasteboard.PasteboardType] = [.fileURL]
         if item.type == .image {
@@ -43,11 +57,16 @@ final class PasteboardMediaHandler {
 
         pasteboard.declareTypes(types, owner: nil)
 
-        // Provide the actual file so Finder / Messages receive a real file object.
-        pasteboard.writeObjects([url as NSURL])
+        // Write the actual file URL so apps receive a real file object.
+        pasteboard.writeObjects([tempURL as NSURL])
+
+        // Explicitly set the filename so Messages / Finder / Pages don't
+        // generate a synthetic name like "Pasted <date>.fileloc".
+        let filenamesType = NSPasteboard.PasteboardType(rawValue: "NSFilenames")
+        pasteboard.setPropertyList([originalName], forType: filenamesType)
 
         // Also provide image data for apps that expect an image (Pages, Messages).
-        if item.type == .image, let image = NSImage(contentsOf: url) {
+        if item.type == .image, let image = NSImage(contentsOf: tempURL) {
             if let tiff = image.tiffRepresentation {
                 pasteboard.setData(tiff, forType: .tiff)
             }
@@ -56,13 +75,39 @@ final class PasteboardMediaHandler {
             }
         }
 
+        // Keep the temp file alive long enough for the receiving app to read it.
+        DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 30) {
+            try? fileManager.removeItem(at: tempURL)
+        }
+
         return true
     }
 
     private func writeFile(_ item: ClipboardItem, to pasteboard: NSPasteboard) -> Bool {
-        guard let url = item.cachedURL ?? item.fileURL else { return false }
+        guard let cachedURL = item.cachedURL ?? item.fileURL else { return false }
+
+        let fileManager = FileManager.default
+        let originalName = item.originalFileName ?? cachedURL.lastPathComponent
+
+        let tempURL = fileManager.temporaryDirectory
+            .appendingPathComponent(originalName)
+        if fileManager.fileExists(atPath: tempURL.path) {
+            try? fileManager.removeItem(at: tempURL)
+        }
+        guard (try? fileManager.copyItem(at: cachedURL, to: tempURL)) != nil else {
+            return false
+        }
+
         pasteboard.declareTypes([.fileURL], owner: nil)
-        pasteboard.writeObjects([url as NSURL])
+        pasteboard.writeObjects([tempURL as NSURL])
+
+        let filenamesType = NSPasteboard.PasteboardType(rawValue: "NSFilenames")
+        pasteboard.setPropertyList([originalName], forType: filenamesType)
+
+        DispatchQueue.global(qos: .background).asyncAfter(deadline: .now() + 30) {
+            try? fileManager.removeItem(at: tempURL)
+        }
+
         return true
     }
 

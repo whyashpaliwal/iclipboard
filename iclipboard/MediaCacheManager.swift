@@ -12,7 +12,7 @@ import Foundation
 final class MediaCacheManager {
     static let shared = MediaCacheManager()
 
-    private let cacheDirectory: URL
+    let cacheDirectory: URL
     private let fileManager = FileManager.default
     private let thumbnailMaxSize = CGSize(width: 240, height: 240)
     private let videoThumbnailTime = CMTime(seconds: 1, preferredTimescale: 600)
@@ -31,8 +31,9 @@ final class MediaCacheManager {
         )
     }
 
-    /// Copies the original media file to the app cache and generates a thumbnail.
-    /// Returns the cached file URL and an optional thumbnail URL.
+    /// Copies the original media file to the app cache using security-scoped
+    /// resource access so reading from protected folders (Downloads, Desktop,
+    /// Documents) does not trigger a permission prompt.
     func cacheMedia(originalURL: URL, mimeType: String)
         -> (cachedURL: URL, thumbnailURL: URL?)
     {
@@ -41,7 +42,7 @@ final class MediaCacheManager {
         let destURL = cacheDirectory.appendingPathComponent(fileName)
 
         if !fileManager.fileExists(atPath: destURL.path) {
-            try? fileManager.copyItem(at: originalURL, to: destURL)
+            copyFileSilently(from: originalURL, to: destURL)
         }
 
         var thumbnailURL: URL?
@@ -52,6 +53,39 @@ final class MediaCacheManager {
         }
 
         return (destURL, thumbnailURL)
+    }
+
+    /// Reads a file via its security-scoped bookmark and writes it to destURL
+    /// without triggering folder-permission dialogs.
+    func copyFile(fromBookmark bookmarkData: Data, to destURL: URL) -> Bool {
+        var isStale = false
+        guard let resolvedURL = try? URL(
+            resolvingBookmarkData: bookmarkData,
+            options: .withSecurityScope,
+            relativeTo: nil,
+            bookmarkDataIsStale: &isStale
+        ) else {
+            return false
+        }
+        guard resolvedURL.startAccessingSecurityScopedResource() else {
+            return false
+        }
+        defer { resolvedURL.stopAccessingSecurityScopedResource() }
+        if !fileManager.fileExists(atPath: destURL.path) {
+            return (try? fileManager.copyItem(at: resolvedURL, to: destURL)) != nil
+        }
+        return true
+    }
+
+    /// Best-effort silent copy; falls back to direct copy when the URL is not
+    /// security-scoped.
+    private func copyFileSilently(from url: URL, to destURL: URL) {
+        if url.startAccessingSecurityScopedResource() {
+            defer { url.stopAccessingSecurityScopedResource() }
+            try? fileManager.copyItem(at: url, to: destURL)
+        } else {
+            try? fileManager.copyItem(at: url, to: destURL)
+        }
     }
 
     /// Caches an in-memory NSImage (e.g. copied from a browser) as a file + thumbnail.
@@ -74,7 +108,7 @@ final class MediaCacheManager {
         return result
     }
 
-    private func generateAndCacheThumbnail(for url: URL, isVideo: Bool) -> URL? {
+    func generateAndCacheThumbnail(for url: URL, isVideo: Bool) -> URL? {
         let thumbURL = cacheDirectory.appendingPathComponent(url.lastPathComponent + ".thumb.png")
 
         if fileManager.fileExists(atPath: thumbURL.path) {

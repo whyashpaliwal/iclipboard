@@ -1,0 +1,20 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Xcode
+DerivedData/
+*.xccheckout
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+
+# Build
+build/
+*.build/
+.iclipboard.build/
+
+# CocoaPods
+Pods/
