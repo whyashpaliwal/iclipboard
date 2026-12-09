@@ -8,6 +8,12 @@ on:
   release:
     types: [ published ]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version to build and release (e.g. 1.0.1, 1.1.0)'
+        required: true
+        default: '1.0.1'
+        type: string
 
 permissions:
   contents: write
@@ -33,6 +39,35 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: Resolve Version
+        id: resolve-version
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            VERSION="${{ inputs.version }}"
+          elif [[ "${{ github.ref }}" =~ ^refs/tags/v(.*)$ ]]; then
+            VERSION="${BASH_REMATCH[1]}"
+          else
+            VERSION="1.0.1"
+          fi
+
+          # Strip leading 'v' if present in input
+          VERSION="${VERSION#v}"
+
+          echo "VERSION=${VERSION}" >> $GITHUB_ENV
+          echo "TAG_NAME=v${VERSION}" >> $GITHUB_ENV
+          echo "Building and releasing version: ${VERSION}"
+
+      - name: Update Project Version
+        run: |
+          VERSION="${{ env.VERSION }}"
+          echo "Updating Info.plist and project.pbxproj to version ${VERSION}"
+
+          # Update Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" src/Info.plist
+
+          # Update Xcode project MARKETING_VERSION
+          sed -i '' "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = ${VERSION};/g" iclipboard.xcodeproj/project.pbxproj
+
       - name: Build iclipboard.app
         run: |
           xcodebuild -project "${XCODEPROJ}" \
@@ -52,7 +87,7 @@ jobs:
         id: create-dmg
         run: |
           VOLUME_NAME="iclipboard"
-          DMG_NAME="iclipboard-1.0.0.dmg"
+          DMG_NAME="iclipboard-${{ env.VERSION }}.dmg"
           STAGING_DIR="./dmg-staging"
 
           rm -rf "${STAGING_DIR}"
@@ -75,15 +110,15 @@ jobs:
       - name: Publish DMG to GitHub Release
         uses: softprops/action-gh-release@v1
         with:
-          tag_name: v1.0.0
-          name: iclipboard v1.0.0
+          tag_name: ${{ env.TAG_NAME }}
+          name: iclipboard ${{ env.TAG_NAME }}
           body: |
-            ## iclipboard v1.0.0
+            ## iclipboard ${{ env.TAG_NAME }}
 
             A macOS menu-bar clipboard manager with media-aware history.
 
             ### Install
-            1. Download `iclipboard-1.0.0.dmg` from this release.
+            1. Download `iclipboard-${{ env.VERSION }}.dmg` from this release.
             2. Open the DMG and drag **iclipboard.app** into your **Applications** folder.
             3. Launch iclipboard and grant **Accessibility** permission when prompted (System Settings → Privacy & Security → Accessibility).
             4. Press **⌘⇧V** or click the menu bar icon to open the clipboard HUD.
@@ -105,6 +140,6 @@ jobs:
       - name: Upload DMG as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: iclipboard-dmg
+          name: iclipboard-dmg-${{ env.VERSION }}
           path: ${{ env.DMG_PATH }}
           retention-days: 30
