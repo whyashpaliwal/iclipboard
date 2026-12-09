@@ -18,6 +18,7 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
     let id: UUID
     let text: String
     let timestamp: Date
+    var isPinned: Bool
 
     let type: ClipboardItemType
     let fileURL: URL?
@@ -28,7 +29,7 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
     let originalFileName: String?
     let bookmarkData: Data?
 
-    init(id: UUID = UUID(), text: String = "", timestamp: Date = Date(),
+    init(id: UUID = UUID(), text: String = "", timestamp: Date = Date(), isPinned: Bool = false,
          type: ClipboardItemType = .text, fileURL: URL? = nil,
          cachedURL: URL? = nil, thumbnailURL: URL? = nil,
          mimeType: String? = nil, size: Int64? = nil,
@@ -36,6 +37,7 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
         self.id = id
         self.text = text
         self.timestamp = timestamp
+        self.isPinned = isPinned
         self.type = type
         self.fileURL = fileURL
         self.cachedURL = cachedURL
