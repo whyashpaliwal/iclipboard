@@ -57,32 +57,25 @@ jobs:
           echo "TAG_NAME=v${VERSION}" >> $GITHUB_ENV
           echo "Building and releasing version: ${VERSION}"
 
-      - name: Update Project Version
+      - name: Update Project Version & Metadata
         run: |
+          VERSION="${{ env.VERSION }}"
+          echo "Updating Info.plist and project.pbxproj to version ${VERSION}"
+
+          # Update Info.plist natively via plutil
+          plutil -replace CFBundleShortVersionString -string "${VERSION}" src/Info.plist
+          plutil -replace CFBundleGetInfoString -string "iclipboard version ${VERSION} by yashpaliwal" src/Info.plist
+
+          # Update Xcode project MARKETING_VERSION via python regex
           python3 -c '
-          import plistlib
-          import re
-          import os
-
+          import re, os
           version = os.environ["VERSION"]
-          print(f"Updating version to {version}")
-
-          # Update Info.plist
-          info_path = "src/Info.plist"
-          with open(info_path, "rb") as f:
-              plist = plistlib.load(f)
-          plist["CFBundleShortVersionString"] = version
-          with open(info_path, "wb") as f:
-              plistlib.dump(plist, f)
-
-          # Update project.pbxproj
           pbx_path = "iclipboard.xcodeproj/project.pbxproj"
           with open(pbx_path, "r") as f:
               content = f.read()
           new_content = re.sub(r"MARKETING_VERSION = [0-9.]+;", f"MARKETING_VERSION = {version};", content)
           with open(pbx_path, "w") as f:
               f.write(new_content)
-          print("Version updated successfully.")
           '
 
       - name: Build iclipboard.app
@@ -132,7 +125,7 @@ jobs:
           body: |
             ## iclipboard ${{ env.TAG_NAME }}
 
-            A macOS menu-bar clipboard manager with media-aware history.
+            A macOS menu-bar clipboard manager with media-aware history, developed by **yashpaliwal**.
 
             ### Install
             1. Download `iclipboard-${{ env.VERSION }}.dmg` from this release.
