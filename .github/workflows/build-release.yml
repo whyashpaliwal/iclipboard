@@ -3,9 +3,15 @@ name: Build & Publish Release
 on:
   push:
     branches: [ main ]
+    tags:
+      - 'v*'
   release:
     types: [ published ]
   workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
 
 env:
   PROJECT_NAME: iclipboard
@@ -17,9 +23,6 @@ env:
 jobs:
   build-and-publish:
     runs-on: macos-latest
-    permissions:
-      contents: write
-      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -63,24 +66,13 @@ jobs:
             -volname "${VOLUME_NAME}" \
             -srcfolder "${STAGING_DIR}" \
             -ov -format UDZO \
-            -fs HFS+ \
-            -format UDZO
+            -fs HFS+
 
           echo "DMG_PATH=$(pwd)/${DMG_NAME}" >> $GITHUB_ENV
           echo "DMG_NAME=${DMG_NAME}" >> $GITHUB_ENV
           ls -la "${DMG_NAME}"
 
       - name: Publish DMG to GitHub Release
-        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v1
-        with:
-          files: ${{ env.DMG_PATH }}
-          fail_on_missing_files: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish DMG to release from tag (on push to main)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v1
         with:
           tag_name: v1.0.0
@@ -105,6 +97,8 @@ jobs:
 
           files: ${{ env.DMG_PATH }}
           fail_on_missing_files: false
+          draft: false
+          prerelease: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
