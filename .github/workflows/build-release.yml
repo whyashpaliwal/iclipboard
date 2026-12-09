@@ -59,14 +59,31 @@ jobs:
 
       - name: Update Project Version
         run: |
-          VERSION="${{ env.VERSION }}"
-          echo "Updating Info.plist and project.pbxproj to version ${VERSION}"
+          python3 -c '
+          import plistlib
+          import re
+          import os
+
+          version = os.environ["VERSION"]
+          print(f"Updating version to {version}")
 
           # Update Info.plist
-          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString ${VERSION}" src/Info.plist
+          info_path = "src/Info.plist"
+          with open(info_path, "rb") as f:
+              plist = plistlib.load(f)
+          plist["CFBundleShortVersionString"] = version
+          with open(info_path, "wb") as f:
+              plistlib.dump(plist, f)
 
-          # Update Xcode project MARKETING_VERSION
-          sed -i '' "s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = ${VERSION};/g" iclipboard.xcodeproj/project.pbxproj
+          # Update project.pbxproj
+          pbx_path = "iclipboard.xcodeproj/project.pbxproj"
+          with open(pbx_path, "r") as f:
+              content = f.read()
+          new_content = re.sub(r"MARKETING_VERSION = [0-9.]+;", f"MARKETING_VERSION = {version};", content)
+          with open(pbx_path, "w") as f:
+              f.write(new_content)
+          print("Version updated successfully.")
+          '
 
       - name: Build iclipboard.app
         run: |
