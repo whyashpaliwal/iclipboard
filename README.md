@@ -31,7 +31,8 @@ A macOS menu-bar clipboard manager that keeps a media-aware history of everythin
 1. Go to the [Releases](https://github.com/whyashpaliwal/iclipboard/releases) page.
 2. Download `iclipboard-1.0.0.dmg`.
 3. Open the DMG and drag **iclipboard.app** into your **Applications** folder.
-4. Launch iclipboard from Applications or Spotlight.
+4. **First Launch Notice (macOS Gatekeeper):** Because iclipboard is signed locally / self-signed without an Apple Developer ID certificate, macOS will show a warning: *"Apple could not verify “iclipboard.app” is free of malware"*.
+   - **How to open:** Right-click (or Control-click) on `iclipboard.app` in your Applications folder, select **Open**, and click **Open** in the prompt. You only need to do this once!
 
 ### From source (Xcode)
 
