@@ -19,7 +19,11 @@ struct iclipboardApp: App {
             .keyboardShortcut("v", modifiers: [.command, .shift])
             
             Divider()
-            
+
+            Button("Uninstall iclipboard") {
+                appDelegate.uninstall()
+            }
+
             Button("Quit") {
                 NSApplication.shared.terminate(nil)
             }
