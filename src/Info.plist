@@ -2,14 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key>
-    <string>com.yashpaliwal.iclipboard</string>
-    <key>LSUIElement</key>
-    <true/>
-    <key>CFBundleName</key>
-    <string>iclipboard</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+	<key>CFBundleGetInfoString</key>
+	<string>iclipboard version 1.0.0 by yashpaliwal</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.yashpaliwal.iclipboard</string>
+	<key>CFBundleName</key>
+	<string>iclipboard</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.1</string>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSHumanReadableCopyright</key>
+	<string>Copyright © 2026-2027 yashpaliwal. All rights reserved.</string>
 </dict>
+</plist>
