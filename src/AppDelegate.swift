@@ -62,6 +62,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         true
     }
 
+    /// Uninstalls iclipboard by moving the app bundle to the Trash.
+    /// The app launches a short AppleScript that quits iclipboard and trashes
+    /// the bundle, so the running app isn't deleted while still in use.
+    func uninstall() {
+        // Stop background work first.
+        hotKeyManager.unregister()
+        clipboardMonitor.stopMonitoring()
+
+        let appPath = Bundle.main.bundleURL.path
+
+        // Quit after a brief delay so the menu finishes closing cleanly,
+        // then trash the app bundle via AppleScript.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            let script = """
+            tell application "Finder"
+                move POSIX file "\(appPath)" to trash
+            end tell
+            tell application "iclipboard" to quit
+            """
+            let task = Process()
+            task.launchPath = "/usr/bin/osascript"
+            task.arguments = ["-e", script]
+            task.launch()
+        }
+    }
+
     @objc private func workspaceDidActivateApplication(_ notification: Notification) {
         guard let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
         if app.processIdentifier != NSRunningApplication.current.processIdentifier,

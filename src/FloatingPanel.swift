@@ -74,14 +74,6 @@ final class HUDPanel: NSPanel {
         }
     }
 
-    func toggle() {
-        toggleHUD()
-    }
-
-    func hide() {
-        orderOut(nil)
-    }
-
     private func positionNearCursor() {
         let mouseLocation = NSEvent.mouseLocation
         let activeScreen = NSScreen.screens.first { $0.frame.contains(mouseLocation) } ?? NSScreen.main ?? NSScreen.screens.first

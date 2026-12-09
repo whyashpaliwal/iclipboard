@@ -1,0 +1,116 @@
+name: Build & Publish Release
+
+on:
+  push:
+    branches: [ main ]
+  release:
+    types: [ published ]
+  workflow_dispatch:
+
+env:
+  PROJECT_NAME: iclipboard
+  XCODEPROJ: iclipboard.xcodeproj
+  SCHEME: iclipboard
+  CONFIGURATION: Release
+  APP_NAME: iclipboard.app
+
+jobs:
+  build-and-publish:
+    runs-on: macos-latest
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -switch /Applications/Xcode.app
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build iclipboard.app
+        run: |
+          xcodebuild -project "${XCODEPROJ}" \
+            -scheme "${SCHEME}" \
+            -configuration "${CONFIGURATION}" \
+            -derivedDataPath ./DerivedData \
+            CODE_SIGN_IDENTITY="-" \
+            build
+
+      - name: Locate built app
+        run: |
+          APP_PATH=$(find ./DerivedData -name "${APP_NAME}" -type d | head -1)
+          echo "APP_PATH=${APP_PATH}" >> $GITHUB_ENV
+          ls -la "${APP_PATH}"
+
+      - name: Create installable DMG
+        id: create-dmg
+        run: |
+          VOLUME_NAME="iclipboard"
+          DMG_NAME="iclipboard-1.0.0.dmg"
+          STAGING_DIR="./dmg-staging"
+
+          rm -rf "${STAGING_DIR}"
+          mkdir -p "${STAGING_DIR}"
+
+          # Copy the app into the staging folder
+          cp -R "${APP_PATH}" "${STAGING_DIR}/"
+
+          # Create a read-only DMG
+          hdiutil create "${DMG_NAME}" \
+            -volname "${VOLUME_NAME}" \
+            -srcfolder "${STAGING_DIR}" \
+            -ov -format UDZO \
+            -fs HFS+ \
+            -format UDZO
+
+          echo "DMG_PATH=$(pwd)/${DMG_NAME}" >> $GITHUB_ENV
+          echo "DMG_NAME=${DMG_NAME}" >> $GITHUB_ENV
+          ls -la "${DMG_NAME}"
+
+      - name: Publish DMG to GitHub Release
+        if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v1
+        with:
+          files: ${{ env.DMG_PATH }}
+          fail_on_missing_files: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish DMG to release from tag (on push to main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: v1.0.0
+          name: iclipboard v1.0.0
+          body: |
+            ## iclipboard v1.0.0
+
+            A macOS menu-bar clipboard manager with media-aware history.
+
+            ### Install
+            1. Download `iclipboard-1.0.0.dmg` from this release.
+            2. Open the DMG and drag **iclipboard.app** into your **Applications** folder.
+            3. Launch iclipboard and grant **Accessibility** permission when prompted (System Settings → Privacy & Security → Accessibility).
+            4. Press **⌘⇧V** or click the menu bar icon to open the clipboard HUD.
+
+            ### Permissions
+            - **Accessibility:** Required for the global hotkey (⌘⇧V) and synthesized paste. No admin rights needed for daily use.
+            - **Files/Folders:** Security-scoped access lets the app read media copied from Desktop, Documents, or Downloads (granted per-folder by macOS).
+
+            ### Uninstall
+            Open iclipboard → menu bar → **Uninstall iclipboard**, or drag iclipboard.app to Trash.
+
+          files: ${{ env.DMG_PATH }}
+          fail_on_missing_files: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload DMG as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: iclipboard-dmg
+          path: ${{ env.DMG_PATH }}
+          retention-days: 30

@@ -25,11 +25,14 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
     let thumbnailURL: URL?
     let mimeType: String?
     let size: Int64?
+    let originalFileName: String?
+    let bookmarkData: Data?
 
     init(id: UUID = UUID(), text: String = "", timestamp: Date = Date(),
          type: ClipboardItemType = .text, fileURL: URL? = nil,
          cachedURL: URL? = nil, thumbnailURL: URL? = nil,
-         mimeType: String? = nil, size: Int64? = nil) {
+         mimeType: String? = nil, size: Int64? = nil,
+         originalFileName: String? = nil, bookmarkData: Data? = nil) {
         self.id = id
         self.text = text
         self.timestamp = timestamp
@@ -39,5 +42,7 @@ struct ClipboardItem: Identifiable, Codable, Equatable {
         self.thumbnailURL = thumbnailURL
         self.mimeType = mimeType
         self.size = size
+        self.originalFileName = originalFileName
+        self.bookmarkData = bookmarkData
     }
 }

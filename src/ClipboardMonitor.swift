@@ -98,7 +98,7 @@ final class ClipboardMonitor: ObservableObject {
     /// Detects rich media on the pasteboard (files copied from Finder or image
     /// data copied from a browser). Text-only pasteboards return nil.
     private enum MediaCandidate {
-        case file(url: URL, mimeType: String)
+        case file(url: URL, mimeType: String, bookmarkData: Data?)
         case image(image: NSImage, mimeType: String)
     }
 
@@ -113,7 +113,12 @@ final class ClipboardMonitor: ObservableObject {
             if let url = urls.first {
                 let mime = mimeType(for: url)
                 if mime.hasPrefix("image/") || mime.hasPrefix("video/") {
-                    return .file(url: url, mimeType: mime)
+                    let bookmark = try? url.bookmarkData(
+                        options: .withSecurityScope,
+                        includingResourceValuesForKeys: nil,
+                        relativeTo: nil
+                    )
+                    return .file(url: url, mimeType: mime, bookmarkData: bookmark)
                 }
             }
         }
@@ -143,20 +148,45 @@ final class ClipboardMonitor: ObservableObject {
             let item: ClipboardItem
 
             switch candidate {
-            case .file(let url, let mimeType):
+            case .file(let url, let mimeType, let bookmarkData):
                 let isVideo = mimeType.hasPrefix("video/")
-                let result = MediaCacheManager.shared.cacheMedia(
-                    originalURL: url, mimeType: mimeType
-                )
-                let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) ?? 0
+                let originalName = url.lastPathComponent
+                var cachedURL: URL?
+                var thumbnailURL: URL?
+
+                if let bookmark = bookmarkData {
+                    let destName = UUID().uuidString
+                        + (url.pathExtension.isEmpty ? "" : "." + url.pathExtension)
+                    let destURL = MediaCacheManager.shared.cacheDirectory
+                        .appendingPathComponent(destName)
+                    if MediaCacheManager.shared.copyFile(fromBookmark: bookmark, to: destURL) {
+                        cachedURL = destURL
+                    }
+                } else {
+                    let result = MediaCacheManager.shared.cacheMedia(
+                        originalURL: url, mimeType: mimeType
+                    )
+                    cachedURL = result.cachedURL
+                    thumbnailURL = result.thumbnailURL
+                }
+
+                if thumbnailURL == nil, let cached = cachedURL {
+                    thumbnailURL = MediaCacheManager.shared.generateAndCacheThumbnail(
+                        for: cached, isVideo: isVideo
+                    )
+                }
+
+                let size = (try? cachedURL?.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init) ?? 0
                 item = ClipboardItem(
-                    text: url.lastPathComponent,
+                    text: originalName,
                     type: isVideo ? .video : .image,
                     fileURL: url,
-                    cachedURL: result.cachedURL,
-                    thumbnailURL: result.thumbnailURL,
+                    cachedURL: cachedURL,
+                    thumbnailURL: thumbnailURL,
                     mimeType: mimeType,
-                    size: size
+                    size: size,
+                    originalFileName: originalName,
+                    bookmarkData: bookmarkData
                 )
 
             case .image(let image, let mimeType):
@@ -207,20 +237,6 @@ final class ClipboardMonitor: ObservableObject {
         case "avi": return "video/x-msvideo"
         case "mkv": return "video/x-matroska"
         default: return "application/octet-stream"
-        }
-    }
-
-    func removeItem(_ item: ClipboardItem) {
-        let performUpdate = { [weak self] in
-            guard let self = self else { return }
-            self.history.removeAll { $0.id == item.id }
-            self.saveHistory()
-        }
-
-        if Thread.isMainThread {
-            performUpdate()
-        } else {
-            DispatchQueue.main.async(execute: performUpdate)
         }
     }
 
