@@ -62,18 +62,25 @@ jobs:
           VERSION="${{ env.VERSION }}"
           echo "Updating Info.plist and project.pbxproj to version ${VERSION}"
 
-          # Update Info.plist natively via plutil
+          # Update Info.plist via plutil
           plutil -replace CFBundleShortVersionString -string "${VERSION}" src/Info.plist
           plutil -replace CFBundleGetInfoString -string "iclipboard version ${VERSION} by yashpaliwal" src/Info.plist
 
-          # Update Xcode project MARKETING_VERSION via python regex
+          # Validate Info.plist
+          plutil -lint src/Info.plist
+
+          # Update all MARKETING_VERSION occurrences in project.pbxproj via python
           python3 -c '
-          import re, os
+          import re, os, sys
           version = os.environ["VERSION"]
           pbx_path = "iclipboard.xcodeproj/project.pbxproj"
           with open(pbx_path, "r") as f:
               content = f.read()
-          new_content = re.sub(r"MARKETING_VERSION = [0-9.]+;", f"MARKETING_VERSION = {version};", content)
+          new_content, count = re.subn(r"MARKETING_VERSION = [0-9.]+;", f"MARKETING_VERSION = {version};", content)
+          if count == 0:
+              print("WARNING: No MARKETING_VERSION found in project.pbxproj", file=sys.stderr)
+          else:
+              print(f"Updated MARKETING_VERSION to {version} ({count} occurrence(s))")
           with open(pbx_path, "w") as f:
               f.write(new_content)
           '
