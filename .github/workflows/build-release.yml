@@ -100,10 +100,6 @@ jobs:
           rm -rf "${STAGING_DIR}"
           mkdir -p "${STAGING_DIR}"
           cp -R "${APP_PATH}" "${STAGING_DIR}/"
-          if [ -f "Install-iclipboard.command" ]; then
-            cp "Install-iclipboard.command" "${STAGING_DIR}/"
-            chmod +x "${STAGING_DIR}/Install-iclipboard.command"
-          fi
           hdiutil create "${DMG_NAME}" \
             -volname "${VOLUME_NAME}" \
             -srcfolder "${STAGING_DIR}" \
@@ -130,10 +126,13 @@ jobs:
             - **In-App Update Checker:** Automatically checks GitHub releases on launch and notifies you of new updates.
             - **Rich Media Caching:** Automatically caches images, videos, and files with generated thumbnails.
 
-            ### 📥 Install
+            ### 📥 Install & First Launch (Gatekeeper Bypass)
             1. Download `iclipboard-${{ env.VERSION }}.dmg` from this release.
             2. Open the DMG and drag **iclipboard.app** into your **Applications** folder.
-            3. Launch iclipboard and grant **Accessibility** permission when prompted (System Settings → Privacy & Security → Accessibility).
+            3. **Important (macOS Security):** Because macOS quarantines downloaded apps, run this one-time command in **Terminal** to enable the app instantly:
+               ```bash
+               xattr -cr /Applications/iclipboard.app
+               ```
             4. Press **⌘⇧V** or click the menu bar icon to open the clipboard HUD.
 
             ### 🔒 Permissions
