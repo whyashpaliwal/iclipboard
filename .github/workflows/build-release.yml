@@ -100,6 +100,10 @@ jobs:
           rm -rf "${STAGING_DIR}"
           mkdir -p "${STAGING_DIR}"
           cp -R "${APP_PATH}" "${STAGING_DIR}/"
+          if [ -f "Install-iclipboard.command" ]; then
+            cp "Install-iclipboard.command" "${STAGING_DIR}/"
+            chmod +x "${STAGING_DIR}/Install-iclipboard.command"
+          fi
           hdiutil create "${DMG_NAME}" \
             -volname "${VOLUME_NAME}" \
             -srcfolder "${STAGING_DIR}" \
