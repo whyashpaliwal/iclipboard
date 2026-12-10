@@ -119,7 +119,7 @@ jobs:
 
       - name: Generate Release Notes PDF
         run: |
-          pip install reportlab
+          pip install fpdf2
           python3 scripts/generate_release_pdf.py "${{ env.VERSION }}" "iclipboard-v${{ env.VERSION }}-release-notes.pdf"
           echo "PDF_PATH=$(pwd)/iclipboard-v${{ env.VERSION }}-release-notes.pdf" >> $GITHUB_ENV
           ls -la "iclipboard-v${{ env.VERSION }}-release-notes.pdf"
