@@ -10,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'App version to build and release (e.g. 1.0.1, 1.1.0)'
+        description: 'App version to build and release (e.g. 1.1.0)'
         required: true
-        default: '1.0.1'
+        default: '1.1.0'
         type: string
 
 permissions:
@@ -47,12 +47,9 @@ jobs:
           elif [[ "${{ github.ref }}" =~ ^refs/tags/v(.*)$ ]]; then
             VERSION="${BASH_REMATCH[1]}"
           else
-            VERSION="1.0.1"
+            VERSION="1.1.0"
           fi
-
-          # Strip leading 'v' if present in input
           VERSION="${VERSION#v}"
-
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
           echo "TAG_NAME=v${VERSION}" >> $GITHUB_ENV
           echo "Building and releasing version: ${VERSION}"
@@ -61,19 +58,20 @@ jobs:
         run: |
           VERSION="${{ env.VERSION }}"
           echo "Updating Info.plist and project.pbxproj to version ${VERSION}"
-
-          # Update Info.plist natively via plutil
           plutil -replace CFBundleShortVersionString -string "${VERSION}" src/Info.plist
           plutil -replace CFBundleGetInfoString -string "iclipboard version ${VERSION} by yashpaliwal" src/Info.plist
-
-          # Update Xcode project MARKETING_VERSION via python regex
+          plutil -lint src/Info.plist
           python3 -c '
-          import re, os
+          import re, os, sys
           version = os.environ["VERSION"]
           pbx_path = "iclipboard.xcodeproj/project.pbxproj"
           with open(pbx_path, "r") as f:
               content = f.read()
-          new_content = re.sub(r"MARKETING_VERSION = [0-9.]+;", f"MARKETING_VERSION = {version};", content)
+          new_content, count = re.subn(r"MARKETING_VERSION = [0-9.]+;", f"MARKETING_VERSION = {version};", content)
+          if count == 0:
+              print("WARNING: No MARKETING_VERSION found in project.pbxproj", file=sys.stderr)
+          else:
+              print(f"Updated MARKETING_VERSION to {version} ({count} occurrence(s))")
           with open(pbx_path, "w") as f:
               f.write(new_content)
           '
@@ -99,25 +97,20 @@ jobs:
           VOLUME_NAME="iclipboard"
           DMG_NAME="iclipboard-${{ env.VERSION }}.dmg"
           STAGING_DIR="./dmg-staging"
-
           rm -rf "${STAGING_DIR}"
           mkdir -p "${STAGING_DIR}"
-
-          # Copy the app into the staging folder
           cp -R "${APP_PATH}" "${STAGING_DIR}/"
-
-          # Create a read-only DMG
           hdiutil create "${DMG_NAME}" \
             -volname "${VOLUME_NAME}" \
             -srcfolder "${STAGING_DIR}" \
             -ov -format UDZO \
             -fs HFS+
-
           echo "DMG_PATH=$(pwd)/${DMG_NAME}" >> $GITHUB_ENV
           echo "DMG_NAME=${DMG_NAME}" >> $GITHUB_ENV
           ls -la "${DMG_NAME}"
 
       - name: Generate Release Notes PDF
+        id: generate-pdf
         run: |
           pip install fpdf2
           python3 scripts/generate_release_pdf.py "${{ env.VERSION }}" "iclipboard-v${{ env.VERSION }}-release-notes.pdf"
@@ -125,7 +118,7 @@ jobs:
           ls -la "iclipboard-v${{ env.VERSION }}-release-notes.pdf"
 
       - name: Publish DMG and PDF to GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}
           name: iclipboard ${{ env.TAG_NAME }}
