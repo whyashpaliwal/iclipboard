@@ -11,7 +11,6 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var monitor: ClipboardMonitor
-    @StateObject private var updateChecker = UpdateChecker.shared
     @StateObject private var loginManager = LoginItemManager.shared
     @Environment(\.colorScheme) private var colorScheme
     private let onClose: (() -> Void)?
@@ -100,26 +99,6 @@ struct ContentView: View {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .stroke(glassBorderColor, lineWidth: 0.5)
                 )
-
-                // Update notification banner if newer release exists
-                if updateChecker.hasUpdate, let url = updateChecker.releaseURL {
-                    Link(destination: url) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
-                                .foregroundColor(.accentColor)
-                            Text("Update v\(updateChecker.latestVersion ?? "") available!")
-                                .font(.caption.weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.caption2)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(Color.accentColor.opacity(0.12))
-                        .cornerRadius(8)
-                    }
-                    .buttonStyle(.plain)
-                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
@@ -221,7 +200,6 @@ struct LiquidGlassCardView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            // Type icon or thumbnail
             groupIcon
                 .frame(width: 24, height: 24)
                 .foregroundColor(.secondary)
@@ -236,7 +214,6 @@ struct LiquidGlassCardView: View {
 
                     Spacer()
 
-                    // Pin button
                     Button(action: { monitor.togglePin(for: item) }) {
                         Image(systemName: item.isPinned ? "pin.fill" : "pin")
                             .font(.system(size: 11))
@@ -245,7 +222,6 @@ struct LiquidGlassCardView: View {
                     .buttonStyle(.plain)
                     .help(item.isPinned ? "Unpin item" : "Pin item")
 
-                    // Delete button
                     Button(action: { monitor.removeItem(item) }) {
                         Image(systemName: "xmark")
                             .font(.system(size: 11))
