@@ -109,16 +109,7 @@ jobs:
           echo "DMG_NAME=${DMG_NAME}" >> $GITHUB_ENV
           ls -la "${DMG_NAME}"
 
-      - name: Generate Release Notes PDF
-        id: generate-pdf
-        run: |
-          python3 -m pip install --upgrade pip
-          python3 -m pip install fpdf2
-          python3 scripts/generate_release_pdf.py "${{ env.VERSION }}" "iclipboard-v${{ env.VERSION }}-release-notes.pdf"
-          echo "PDF_PATH=$(pwd)/iclipboard-v${{ env.VERSION }}-release-notes.pdf" >> $GITHUB_ENV
-          ls -la "iclipboard-v${{ env.VERSION }}-release-notes.pdf"
-
-      - name: Publish DMG and PDF to GitHub Release
+      - name: Publish DMG to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG_NAME }}
@@ -136,7 +127,7 @@ jobs:
             - **Rich Media Caching:** Automatically caches images, videos, and files with generated thumbnails.
 
             ### 📥 Install
-            1. Download `iclipboard-${{ env.VERSION }}.dmg` and `iclipboard-v${{ env.VERSION }}-release-notes.pdf` from this release.
+            1. Download `iclipboard-${{ env.VERSION }}.dmg` from this release.
             2. Open the DMG and drag **iclipboard.app** into your **Applications** folder.
             3. Launch iclipboard and grant **Accessibility** permission when prompted (System Settings → Privacy & Security → Accessibility).
             4. Press **⌘⇧V** or click the menu bar icon to open the clipboard HUD.
@@ -148,9 +139,7 @@ jobs:
             ### 🗑️ Uninstall
             Open iclipboard → menu bar → **Uninstall iclipboard**, or drag iclipboard.app to Trash.
 
-          files: |
-            ${{ env.DMG_PATH }}
-            ${{ env.PDF_PATH }}
+          files: ${{ env.DMG_PATH }}
           fail_on_missing_files: false
           draft: false
           prerelease: false
@@ -161,7 +150,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: iclipboard-artifacts-${{ env.VERSION }}
-          path: |
-            ${{ env.DMG_PATH }}
-            ${{ env.PDF_PATH }}
+          path: ${{ env.DMG_PATH }}
           retention-days: 30
