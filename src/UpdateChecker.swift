@@ -15,8 +15,12 @@ final class UpdateChecker: ObservableObject {
     @Published var releaseURL: URL? = nil
     @Published var hasUpdate = false
 
-    private let currentVersion = "1.0.1"
+    private let ignoredVersionKey = "ignoredUpdateVersion"
     private let repoAPIURL = URL(string: "https://api.github.com/repos/whyashpaliwal/iclipboard/releases/latest")!
+
+    var currentVersion: String {
+        return Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.1"
+    }
 
     init() {
         checkForUpdates()
@@ -24,17 +28,22 @@ final class UpdateChecker: ObservableObject {
 
     func checkForUpdates() {
         URLSession.shared.dataTask(with: repoAPIURL) { [weak self] data, response, error in
-            guard let data = data, error == nil else { return }
+            guard let self = self, let data = data, error == nil else { return }
             do {
                 if let json = try JSONSerialization.jsonObject(with: data, options: []) as? [String: Any],
                    let tagName = json["tag_name"] as? String,
                    let htmlURL = json["html_url"] as? String {
                     let cleanedTag = tagName.trimmingCharacters(in: CharacterSet(charactersIn: "v"))
+                    let ignored = UserDefaults.standard.string(forKey: self.ignoredVersionKey)
+
                     DispatchQueue.main.async {
-                        self?.latestVersion = cleanedTag
-                        self?.releaseURL = URL(string: htmlURL)
-                        if cleanedTag > (self?.currentVersion ?? "1.0.1") {
-                            self?.hasUpdate = true
+                        self.latestVersion = cleanedTag
+                        self.releaseURL = URL(string: htmlURL)
+
+                        if cleanedTag != ignored && self.isVersion(cleanedTag, newerThan: self.currentVersion) {
+                            self.hasUpdate = true
+                        } else {
+                            self.hasUpdate = false
                         }
                     }
                 }
@@ -42,5 +51,23 @@ final class UpdateChecker: ObservableObject {
                 print("Failed to parse GitHub release JSON: \(error)")
             }
         }.resume()
+    }
+
+    func ignoreCurrentUpdate() {
+        if let latest = latestVersion {
+            UserDefaults.standard.set(latest, forKey: ignoredVersionKey)
+            hasUpdate = false
+        }
+    }
+
+    private func isVersion(_ latest: String, newerThan current: String) -> Bool {
+        let latestComponents = latest.split(separator: ".").compactMap { Int($0) }
+        let currentComponents = current.split(separator: ".").compactMap { Int($0) }
+
+        for (l, c) in zip(latestComponents, currentComponents) {
+            if l > c { return true }
+            if l < c { return false }
+        }
+        return latestComponents.count > currentComponents.count
     }
 }
