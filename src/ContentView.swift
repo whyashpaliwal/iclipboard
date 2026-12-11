@@ -171,10 +171,9 @@ struct ContentView: View {
             _ = PasteboardMediaHandler.shared.write(item)
 
             onClose?()
-            NSApp.deactivate()
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                let source = CGEventSource(stateID: .combinedSessionState)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+                let source = CGEventSource(stateID: .hidSystemState)
                 let vKeyCode: CGKeyCode = 9
 
                 guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: true),
@@ -198,72 +197,125 @@ struct LiquidGlassCardView: View {
     let onSelect: () -> Void
     @State private var isHovered = false
 
+    private var pinColor: Color {
+        item.isPinned ? .accentColor : .secondary.opacity(0.6)
+    }
+
+    private var pinHelp: String {
+        item.isPinned ? "Unpin item" : "Pin item"
+    }
+
+    private var pinIconName: String {
+        item.isPinned ? "pin.fill" : "pin"
+    }
+
+    private var cardStrokeColor: Color {
+        item.isPinned ? Color.accentColor.opacity(0.4) : Color.primary.opacity(0.06)
+    }
+
+    private var cardStrokeWidth: CGFloat {
+        item.isPinned ? 1.5 : 0.5
+    }
+
+    private var cardBackgroundFill: Color {
+        isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.03)
+    }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            groupIcon
-                .frame(width: 24, height: 24)
-                .foregroundColor(.secondary)
-                .padding(.top, 2)
+        Button(action: onSelect) {
+            HStack(alignment: .top, spacing: 10) {
+                thumbnailPreview
+                    .frame(width: 36, height: 36)
 
-            VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                    Text(titleText)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.primary)
-                        .lineLimit(2)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top) {
+                        Text(titleText)
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundColor(.primary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
 
-                    Spacer()
+                        Spacer(minLength: 4)
 
-                    Button(action: { monitor.togglePin(for: item) }) {
-                        Image(systemName: item.isPinned ? "pin.fill" : "pin")
-                            .font(.system(size: 11))
-                            .foregroundColor(item.isPinned ? .accentColor : .secondary.opacity(0.6))
+                        HStack(spacing: 8) {
+                            Button(action: { monitor.togglePin(for: item) }) {
+                                Image(systemName: pinIconName)
+                                    .font(.system(size: 11))
+                                    .foregroundColor(pinColor)
+                            }
+                            .buttonStyle(.plain)
+                            .help(pinHelp)
+
+                            Button(action: { monitor.removeItem(item) }) {
+                                Image(systemName: "xmark")
+                                    .font(.system(size: 11))
+                                    .foregroundColor(.secondary.opacity(0.6))
+                            }
+                            .buttonStyle(.plain)
+                            .help("Delete item")
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .help(item.isPinned ? "Unpin item" : "Pin item")
 
-                    Button(action: { monitor.removeItem(item) }) {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary.opacity(0.6))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Delete item")
-                }
+                    HStack {
+                        Text(timeString(from: item.timestamp))
+                            .font(.caption2)
+                            .foregroundColor(.secondary)
 
-                HStack {
-                    Text(timeString(from: item.timestamp))
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                        if item.isPinned {
+                            Text("• Pinned")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundColor(.accentColor)
+                        }
 
-                    if item.isPinned {
-                        Text("• Pinned")
-                            .font(.caption2.weight(.semibold))
+                        Spacer()
+
+                        Text("Click to paste")
+                            .font(.caption2)
                             .foregroundColor(.accentColor)
+                            .opacity(isHovered ? 1.0 : 0.0)
                     }
-
-                    Spacer()
-
-                    Text("Click to paste")
-                        .font(.caption2)
-                        .foregroundColor(.accentColor)
-                        .opacity(isHovered ? 1.0 : 0.0)
                 }
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
         }
-        .padding(12)
+        .buttonStyle(.plain)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.03))
+                .fill(cardBackgroundFill)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(item.isPinned ? Color.accentColor.opacity(0.4) : Color.primary.opacity(0.06), lineWidth: item.isPinned ? 1.5 : 0.5)
+                .stroke(cardStrokeColor, lineWidth: cardStrokeWidth)
         )
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onSelect)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onHover { hovering in
             isHovered = hovering
+        }
+    }
+
+    @ViewBuilder
+    private var thumbnailPreview: some View {
+        if let thumbURL = item.thumbnailURL ?? item.cachedURL,
+           let nsImage = NSImage(contentsOf: thumbURL) {
+            Image(nsImage: nsImage)
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .frame(width: 36, height: 36)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
+                )
+        } else {
+            groupIcon
+                .frame(width: 36, height: 36)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(0.05))
+                )
+                .foregroundColor(.secondary)
         }
     }
 
@@ -271,12 +323,16 @@ struct LiquidGlassCardView: View {
         switch item.type {
         case .text:
             return Image(systemName: "text.alignleft")
+                .font(.system(size: 15))
         case .image:
             return Image(systemName: "photo")
+                .font(.system(size: 15))
         case .video:
             return Image(systemName: "video")
+                .font(.system(size: 15))
         case .file:
             return Image(systemName: "doc")
+                .font(.system(size: 15))
         }
     }
 
